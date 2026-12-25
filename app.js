@@ -398,6 +398,22 @@ function pickExercise(onPick) {
 
 // ---------- Přehled ----------
 
+// Nový citát při každém otevření. Telefon často nechá stránku běžet na pozadí,
+// proto se za otevření počítá i návrat po delší době.
+const QUOTE_PAUSE = 10 * 60e3;
+let quote = nextQuote();
+let hiddenAt = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt == null || Date.now() - hiddenAt < QUOTE_PAUSE) return;
+  quote = nextQuote();
+  main.querySelector('.quote')?.replaceWith(quoteBox());
+});
+
+function quoteBox() {
+  return h('figure', { class: 'quote' }, h('blockquote', {}, quote.text), h('figcaption', {}, quote.author));
+}
+
 function viewHome() {
   const last = (id) => state.sessions.findLast((s) => s.plan === id);
   const ago = (t) => {
@@ -408,6 +424,7 @@ function viewHome() {
   const backupBase = state.lastBackup ?? state.sessions[0]?.start;
   const backupDue = state.sessions.length > 0 && Date.now() - backupBase > 30 * DAY;
   return [
+    quoteBox(),
     h('h1', {}, state.active ? 'Trénink běží' : 'Co dnes?'),
     backupDue && h('div', { class: 'note' },
       h('p', {}, 'Záznamy jsou jen v tomto telefonu a měsíc nemáte novou zálohu.'),

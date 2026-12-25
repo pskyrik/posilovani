@@ -130,6 +130,10 @@ button { cursor: pointer; touch-action: manipulation; }
 .head p, .empty { color: var(--muted); }
 .back { display: inline-block; padding: 10px 0; margin: -10px 0 8px; }
 
+.quote { margin: 0 0 28px; padding: 0; border-radius: 0; background: none; }
+.quote blockquote { margin: 0 0 6px; font: 600 25px/1.2 var(--num); text-wrap: balance; }
+.quote figcaption { color: var(--muted); font-size: 15px; font-weight: 400; }
+
 .start {
   display: flex;
   align-items: center;
