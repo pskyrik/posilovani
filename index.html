@@ -2,11 +2,30 @@
 <html lang="cs">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Posilování</title>
+  <meta name="description" content="Evidence cvičení a pokroku.">
+  <meta name="theme-color" content="#e6e9ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121518" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Posilování</h1>
-  <p>Tady bude stránka, která mi pomůže evidovat cvičení v posilovně a můj pokrok.</p>
+  <div id="warning" role="alert" hidden></div>
+  <main id="main" tabindex="-1"></main>
+  <nav id="nav" aria-label="Hlavní">
+    <a href="#/">Trénink</a>
+    <a href="#/historie">Historie</a>
+    <a href="#/pokrok">Pokrok</a>
+    <a href="#/plany">Plány</a>
+  </nav>
+  <div id="toast" role="status"></div>
+  <dialog id="dialog" tabindex="-1"></dialog>
+  <noscript>Stránka potřebuje zapnutý JavaScript.</noscript>
+  <script src="exercises.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
