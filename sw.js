@@ -1,7 +1,7 @@
 // Při každé změně souborů stránky zvyšte číslo verze, jinak telefon zůstane u staré.
-const CACHE = 'posilovani-v1';
+const CACHE = 'posilovani-v2';
 const FILES = [
-  './', 'style.css', 'exercises.js', 'data.js', 'app.js', 'manifest.webmanifest',
+  './', 'style.css', 'exercises.js', 'data.js', 'quotes.js', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/barlow-condensed-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-ext-600-normal.woff2',
