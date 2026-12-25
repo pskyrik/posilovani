@@ -1,0 +1,10 @@
+# Posilování
+
+Osobní evidence cvičení pro telefon: zápis sérií, historie, pokrok a upravitelné plány.
+Web běží na https://pskyrik.github.io/posilovani/ a publikuje se z větve `main`.
+
+- Čisté HTML, CSS a JavaScript, bez sestavení a bez závislostí.
+- Záznamy jsou jen v prohlížeči telefonu (`localStorage`). Do repozitáře nepatří žádné osobní záznamy ani zálohy.
+- Po každé změně souborů zvyšte verzi `CACHE` v `sw.js`, jinak telefon zůstane u staré verze.
+- Místní spuštění: `python3 -m http.server` a http://localhost:8000.
+- Písmo Barlow Condensed je pod licencí SIL OFL, viz `fonts/LICENSE.txt`.
