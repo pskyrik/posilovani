@@ -634,12 +634,12 @@ function rankTable(ex, score) {
   const reps = [1, 5, 10];
   const weighted = ex.type === 'weight';
   return h('table', { class: 'rank-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Rank'),
+    h('thead', {}, h('tr', {}, h('th', {}, weighted ? 'Rank, kg' : 'Rank'),
       weighted ? reps.map((r) => h('th', {}, `${r}×`)) : h('th', {}, 'Opakování'))),
     h('tbody', {}, limits.map((limit, i) => h('tr', { 'aria-current': score != null && Math.floor(score) === i + 1 ? 'true' : null },
       h('td', {}, rankLabel(i + 1)),
       weighted
-        ? reps.map((r) => h('td', {}, `${fmt(weightFor(limit, r))} kg`))
+        ? reps.map((r) => h('td', {}, fmt(weightFor(limit, r))))
         : h('td', {}, fmt(Math.ceil(limit - 1e-9)))))));
 }
 
