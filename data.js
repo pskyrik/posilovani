@@ -9,28 +9,6 @@ const TYPES = {
   time: 'Na čas',
 };
 
-const DEFAULT_EXERCISES = [
-  ['drep', 'Dřep s činkou', 'weight'],
-  ['bench', 'Bench press', 'weight'],
-  ['rdl', 'Rumunský mrtvý tah', 'weight'],
-  ['pritah-cinka', 'Přítahy činky v předklonu', 'weight'],
-  ['mrtvy-tah', 'Mrtvý tah', 'weight'],
-  ['tlak-nad-hlavu', 'Tlaky s činkou nad hlavu', 'weight'],
-  ['predni-drep', 'Přední dřep', 'weight'],
-  ['kladka', 'Stahování horní kladky', 'weight'],
-  ['shyby', 'Shyby', 'body'],
-  ['kliky', 'Kliky', 'body'],
-  ['goblet', 'Goblet dřep s jednoručkou', 'weight'],
-  ['jednorucky-tlak', 'Tlaky s jednoručkami nad hlavu', 'weight'],
-  ['jednorucka-pritah', 'Přítahy s jednoručkou', 'weight'],
-  ['jednorucky-biceps', 'Bicepsové zdvihy s jednoručkami', 'weight'],
-  ['leg-press', 'Leg press', 'weight'],
-  ['incline', 'Tlaky na šikmé lavici', 'weight'],
-  ['zakopavani', 'Zakopávání na stroji', 'weight'],
-  ['vypady', 'Výpady', 'body'],
-  ['prkno', 'Prkno', 'time'],
-];
-
 // Plány A a B: StrengthLog, Full-Body Workout 2x/Week.
 const DEFAULT_PLANS = [
   { id: 'a', name: 'Plán A', place: 'Posilovna', items: [['drep', 3, 5, 10], ['bench', 3, 5, 10], ['rdl', 3, 5, 10], ['pritah-cinka', 3, 5, 10]] },
@@ -41,7 +19,7 @@ const DEFAULT_PLANS = [
 function freshState() {
   return {
     v: 1,
-    exercises: DEFAULT_EXERCISES.map(([id, name, type]) => ({ id, name, type })),
+    exercises: CATALOG.map(([id, name, type]) => ({ id, name, type })),
     plans: DEFAULT_PLANS.map((p) => ({
       ...p, items: p.items.map(([ex, sets, lo, hi]) => ({ ex, sets, lo, hi })),
     })),
@@ -63,7 +41,9 @@ function parseState(json) {
 
   const exercises = arr(raw.exercises).map((e) => ({
     id: str(e.id), name: str(e.name), type: Object.hasOwn(TYPES, e.type) ? e.type : fail(),
+    ...(Object.hasOwn(GROUPS, e.group) && { group: e.group }),
   }));
+  addMissingExercises(exercises);
   const types = new Map(exercises.map((e) => [e.id, e.type]));
   const known = (id) => (types.has(id) ? id : fail());
   const target = (t) => ({ sets: num(t.sets), lo: num(t.lo), hi: num(t.hi) });
@@ -95,6 +75,20 @@ function parseState(json) {
     lastBackup: raw.lastBackup == null ? null : time(raw.lastBackup),
   };
 }
+
+const sameName = (a, b) => a.trim().toLocaleLowerCase('cs') === b.trim().toLocaleLowerCase('cs');
+
+// Doplní cviky, které v nabídce přibyly. Cviky, které už v telefonu jsou, nemění,
+// a stejně pojmenovaný vlastní cvik má přednost.
+function addMissingExercises(exercises) {
+  for (const [id, name, type] of CATALOG) {
+    if (!exercises.some((e) => e.id === id || sameName(e.name, name))) exercises.push({ id, name, type });
+  }
+}
+
+// Partie a vybavení vestavěných cviků jsou v nabídce, u vlastních jen zvolená partie.
+const catalogInfo = new Map(CATALOG.map(([id, , , group, gear]) => [id, { group, gear }]));
+const exInfo = (ex) => catalogInfo.get(ex.id) ?? { group: ex.group, gear: null };
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 

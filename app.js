@@ -84,6 +84,7 @@ function openDialog(...content) {
   const d = $('dialog');
   d.replaceChildren(...content);
   if (!d.open) d.showModal();
+  d.focus(); // jinak by se na telefonu hned otevřela klávesnice
 }
 const closeDialog = () => $('dialog').close();
 $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) closeDialog(); });
@@ -328,21 +329,46 @@ function viewWorkout() {
 
 function pickExercise(onPick) {
   const choose = (ex) => { closeDialog(); onPick(ex); };
-  const list = h('ul', { class: 'pick' });
-  const fill = (q = '') => {
-    const norm = (x) => x.toLocaleLowerCase('cs').normalize('NFD').replace(/\p{M}/gu, '');
-    list.replaceChildren(...[...state.exercises]
-      .sort((a, b) => a.name.localeCompare(b.name, 'cs'))
-      .filter((e) => norm(e.name).includes(norm(q)))
-      .map((e) => h('li', {}, h('button', { onclick: () => choose(e) }, h('span', {}, e.name), h('small', {}, TYPES[e.type])))));
-    if (!list.children.length) list.append(h('li', { class: 'empty' }, 'Takový cvik tu není. Přidejte ho níže.'));
-  };
+  const options = (map) => Object.entries(map).map(([k, v]) => h('option', { value: k }, v));
+  const norm = (x) => x.toLocaleLowerCase('cs').normalize('NFD').replace(/\p{M}/gu, '');
+  const recent = new Set(state.sessions.flatMap((s) => s.entries.map((e) => e.ex)));
+
+  const list = h('div', { class: 'pick' });
+  const search = h('input', { type: 'search', 'aria-label': 'Hledat cvik', placeholder: 'Hledat', oninput: () => fill() });
+  const group = h('select', { 'aria-label': 'Partie', onchange: () => fill() }, h('option', { value: '' }, 'Všechny partie'), options(GROUPS));
+  const gear = h('select', { 'aria-label': 'Vybavení', onchange: () => fill() }, h('option', { value: '' }, 'Vybavení'), options(GEAR));
+
+  const row = (ex) => h('li', {}, h('button', { onclick: () => choose(ex) },
+    h('span', {}, ex.name), h('small', {}, GEAR[exInfo(ex).gear] ?? 'Vlastní cvik')));
+  const section = (title, items) => items.length > 0 && [h('h3', {}, title), h('ul', {}, items.map(row))];
+
+  function fill() {
+    const words = norm(search.value).split(/\s+/).filter(Boolean);
+    const found = state.exercises
+      .filter((e) => {
+        const info = exInfo(e);
+        return (!group.value || info.group === group.value) && (!gear.value || info.gear === gear.value)
+          && words.every((w) => norm(e.name).includes(w));
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+    const filtered = words.length || group.value || gear.value;
+    list.replaceChildren(...[
+      !filtered && section('Už jste cvičili', found.filter((e) => recent.has(e.id))),
+      Object.entries(GROUPS).map(([k, v]) => section(v, found.filter((e) => exInfo(e).group === k))),
+      section('Ostatní', found.filter((e) => !exInfo(e).group)),
+      !found.length && h('p', { class: 'empty' }, 'Takový cvik tu není. Přidejte ho níže.'),
+    ].flat(3).filter(Boolean));
+    list.scrollTop = 0;
+  }
   fill();
+
   const name = h('input', { type: 'text', maxlength: 80, required: true });
-  const type = h('select', {}, Object.entries(TYPES).map(([k, v]) => h('option', { value: k }, v)));
+  const type = h('select', {}, options(TYPES));
+  const ownGroup = h('select', {}, h('option', { value: '' }, 'Neurčeno'), options(GROUPS));
   openDialog(
     h('h2', {}, 'Vyberte cvik'),
-    h('input', { type: 'search', 'aria-label': 'Hledat cvik', placeholder: 'Hledat', oninput: (e) => { fill(e.target.value); } }),
+    search,
+    h('div', { class: 'filters' }, group, gear),
     list,
     h('details', {}, h('summary', {}, 'Přidat vlastní cvik'),
       h('form', {
@@ -350,13 +376,14 @@ function pickExercise(onPick) {
           e.preventDefault();
           const label = name.value.trim();
           if (!label) return;
-          const same = state.exercises.find((x) => x.name.toLocaleLowerCase('cs') === label.toLocaleLowerCase('cs'));
-          const ex = same || { id: newId(), name: label, type: type.value };
+          const same = state.exercises.find((x) => sameName(x.name, label));
+          const ex = same || { id: newId(), name: label, type: type.value, ...(ownGroup.value && { group: ownGroup.value }) };
           if (!same) { state.exercises.push(ex); save(); }
           choose(ex);
         },
       },
       h('label', { class: 'field' }, 'Název', name),
+      h('label', { class: 'field' }, 'Partie', ownGroup),
       h('label', { class: 'field' }, 'Co se zapisuje', type),
       h('button', { class: 'btn primary' }, 'Přidat'))),
     h('button', { class: 'btn quiet', onclick: closeDialog }, 'Zavřít'),
