@@ -26,6 +26,7 @@ function freshState() {
     sessions: [],
     active: null,
     lastBackup: null,
+    bodyWeight: null, // nepovinná, jen pro ranky
   };
 }
 
@@ -73,6 +74,7 @@ function parseState(json) {
     sessions: arr(raw.sessions).map(session).sort((a, b) => a.start - b.start),
     active: raw.active ? session(raw.active) : null,
     lastBackup: raw.lastBackup == null ? null : time(raw.lastBackup),
+    bodyWeight: raw.bodyWeight == null ? null : num(raw.bodyWeight, 400),
   };
 }
 

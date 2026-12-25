@@ -9,3 +9,4 @@ Web běží na https://pskyrik.github.io/posilovani/ a publikuje se z větve `ma
 - Po každé změně souborů zvyšte verzi `CACHE` v `sw.js`, jinak telefon zůstane u staré verze.
 - Místní spuštění: `python3 -m http.server` a http://localhost:8000.
 - Písmo Barlow Condensed je pod licencí SIL OFL, viz `fonts/LICENSE.txt`.
+- Ranky, normy pro jednotlivé cviky a postava jsou v `ranks.js`. Rank se vždy počítá ze záznamů, nikam se neukládá.
