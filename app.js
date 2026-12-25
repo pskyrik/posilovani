@@ -183,13 +183,16 @@ function finishSession() {
     });
     return;
   }
+  const before = groupScores(state);
   update(() => {
     state.sessions.push({ ...s, end: Date.now(), entries });
     state.sessions.sort((a, b) => a.start - b.start);
     state.active = null;
   });
   location.hash = `#/historie/${s.id}`;
-  toast('Trénink je uložený.');
+  const after = groupScores(state);
+  const up = RANK_GROUPS.filter((g) => after[g] != null && (before[g] == null || Math.floor(after[g]) > Math.floor(before[g])));
+  toast(['Trénink je uložený.', up.length && `Nový rank: ${up.map((g) => `${GROUPS[g]} ${rankOf(after[g]).name}`).join(', ')}.`].filter(Boolean).join(' '));
 }
 
 function draftFor(session, entry, type) {
@@ -276,12 +279,15 @@ function exerciseCard(session, entry, i) {
       }, setText(ex.type, s)));
     }));
 
-  if (!open) return h('section', { class: `ex${done ? ' done' : ''}` }, head, setRow);
+  const best = bestSet(state, ex, entry.sets);
+  const rank = best && h('p', { class: 'set-rank' }, 'Rank za výkon ', rankLabel(best.score));
+
+  if (!open) return h('section', { class: `ex${done ? ' done' : ''}` }, head, setRow, rank);
 
   draft ??= draftFor(session, entry, ex.type);
   const isEdit = editing != null;
   const add = ex.type === 'weight' && !entry.sets.length && readyToAdd(prev?.entry, entry.target);
-  return h('section', { class: 'ex open' }, head, setRow,
+  return h('section', { class: 'ex open' }, head, setRow, rank,
     add && h('p', { class: 'hint' }, 'Minule jste splnili všechny série naplno. Zkuste dnes přidat váhu.'),
     h('div', { class: 'steppers' },
       ex.type === 'time'
@@ -573,6 +579,121 @@ function chart(pts, ex) {
   return h('figure', {}, h('figcaption', {}, `${title}, ${u}`), readout, root);
 }
 
+// ---------- Ranky ----------
+
+const rankMark = (score) => h('span', { class: 'rank-mark', 'data-rank': score == null ? 'zadny' : rankOf(score).id, 'aria-hidden': 'true' });
+const rankLabel = (score) => h('span', { class: 'rank-label' }, rankMark(score), score == null ? 'Bez ranku' : rankOf(score).name);
+
+function rankBar(score) {
+  const top = score >= RANKS.length - 1;
+  return h('span', { class: 'rank-bar', 'data-rank': rankOf(score).id, 'aria-hidden': 'true' },
+    h('span', { style: `width: ${top ? 100 : Math.round((score % 1) * 100)}%` }));
+}
+
+function bodyFigure(title, parts, scores) {
+  const half = (mirror) => svg('g', { transform: `translate(82 4)${mirror ? ' scale(-1 1)' : ''}` },
+    svg('path', { d: BODY_OUTLINE, class: 'body-base' }),
+    ...Object.entries(parts).flatMap(([group, paths]) => paths.map((d) => {
+      const path = svg('path', { d, class: 'muscle', 'data-rank': scores[group] == null ? 'zadny' : rankOf(scores[group]).id });
+      path.addEventListener('click', () => { location.hash = `#/ranky/${group}`; });
+      return path;
+    })));
+  // Pro čtečky je stejný obsah v seznamu partií pod postavou.
+  return h('div', {},
+    svg('svg', { viewBox: '0 0 164 386', class: 'body', 'aria-hidden': 'true' },
+      half(false), half(true),
+      svg('ellipse', { cx: 82, cy: 27, rx: 16, ry: 22, class: 'body-base' })),
+    h('p', {}, title));
+}
+
+function viewRanks(group) {
+  if (RANK_GROUPS.includes(group)) return viewRankGroup(group);
+  const scores = groupScores(state);
+  const any = Object.values(scores).some((s) => s != null);
+  return [
+    h('h1', {}, 'Ranky'),
+    !any && h('p', { class: 'empty' }, 'Postava se vybarví po prvním dokončeném tréninku. Klepněte na partii a uvidíte, jaká váha odpovídá jakému ranku.'),
+    h('figure', {},
+      h('div', { class: 'bodies' }, bodyFigure('Zepředu', BODY_FRONT, scores), bodyFigure('Zezadu', BODY_BACK, scores)),
+      h('ul', { class: 'legend' }, RANKS.map((r, i) => h('li', {}, rankLabel(i))), h('li', {}, rankLabel(null)))),
+    h('ul', { class: 'list ranks' }, RANK_GROUPS.map((g) => h('li', {},
+      h('a', { href: `#/ranky/${g}` },
+        h('strong', {}, GROUPS[g]), rankLabel(scores[g]),
+        scores[g] != null && rankBar(scores[g]))))),
+    h('section', { class: 'text' },
+      h('h2', {}, 'Jak se rank počítá'),
+      h('p', {}, 'Z váhy a opakování se odhadne, kolik byste zvedli jednou, a výsledek se porovná s normami pro daný cvik. Partie má rank podle svého nejlepšího výkonu. Cviky, které jí jen pomáhají, se počítají o stupeň níž.'),
+      h('p', {}, 'Bronz znamená výkon lepší než u 5\u00a0% cvičících mužů, stříbro 20\u00a0%, zlato 50\u00a0%, platina 80\u00a0% a diamant 95\u00a0%. Normy jsou z webu ',
+        h('a', { href: 'https://strengthlevel.com/strength-standards/male/kg', rel: 'noopener', target: '_blank' }, 'Strength Level'),
+        '. U strojů a kladek berte rank s rezervou, každý stroj má jiný odpor.'),
+      h('label', { class: 'field' }, 'Tělesná váha v kg (nepovinné)',
+        h('input', {
+          type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: String(DEFAULT_BODY_WEIGHT),
+          value: state.bodyWeight == null ? '' : fmt(state.bodyWeight),
+          onchange: (e) => {
+            const n = parseNum(e.target.value);
+            const empty = !e.target.value.trim();
+            if (!empty && (n == null || n < 30 || n > 300)) {
+              toast('Zadejte váhu od 30 do 300 kg.');
+              render();
+              return;
+            }
+            update(() => { state.bodyWeight = empty ? null : n; });
+          },
+        })),
+      h('p', { class: 'empty' }, `Stejný výkon je pro lehčího člověka těžší. Když váhu nevyplníte, počítá se s\u00a0${fmt(DEFAULT_BODY_WEIGHT)}\u00a0kg.`)),
+  ];
+}
+
+// Které váze při kolika opakováních odpovídá který rank.
+function rankTable(ex, score) {
+  const limits = thresholds(ex.id, bodyWeight(state));
+  const reps = [1, 5, 10];
+  const weighted = ex.type === 'weight';
+  return h('table', { class: 'rank-table' },
+    h('thead', {}, h('tr', {}, h('th', {}, weighted ? 'Rank, kg' : 'Rank'),
+      weighted ? reps.map((r) => h('th', {}, `${r}×`)) : h('th', {}, 'Opakování'))),
+    h('tbody', {}, limits.map((limit, i) => h('tr', { 'aria-current': score != null && Math.floor(score) === i + 1 ? 'true' : null },
+      h('td', {}, rankLabel(i + 1)),
+      weighted
+        ? reps.map((r) => h('td', {}, fmt(weightFor(limit, r))))
+        : h('td', {}, fmt(Math.ceil(limit - 1e-9)))))));
+}
+
+function nextRankText(ex, best) {
+  const next = Math.floor(best.score) + 1;
+  if (next >= RANKS.length) return 'Máte nejvyšší rank.';
+  const limit = thresholds(ex.id, bodyWeight(state))[next - 1];
+  const goal = ex.type === 'weight'
+    ? `${fmt(weightFor(limit, best.set.r))} kg × ${fmt(best.set.r)}`
+    : `${plural(Math.ceil(limit - 1e-9), 'opakování', 'opakování', 'opakování')}${best.set.w ? ' bez zátěže' : ''}`;
+  return `Na rank ${RANKS[next].name} stačí ${goal}.`;
+}
+
+function viewRankGroup(group) {
+  const ranks = exerciseRanks(state);
+  const score = groupScores(state, ranks)[group];
+  const all = groupExercises(state, group);
+  const done = all.filter(({ ex }) => ranks.has(ex.id)).sort((a, b) => b.main - a.main || ranks.get(b.ex.id).score - ranks.get(a.ex.id).score);
+  const rest = all.filter(({ ex, main: own }) => own && !ranks.has(ex.id));
+  return [
+    h('a', { class: 'back', href: '#/ranky' }, 'Zpět na ranky'),
+    h('h1', {}, GROUPS[group]),
+    h('div', { class: 'rank-now' }, rankLabel(score), score != null && rankBar(score)),
+    done.map(({ ex, main: own }) => {
+      const best = ranks.get(ex.id);
+      return h('section', { class: 'ex rank-ex' },
+        h('h2', {}, ex.name), rankLabel(best.score), rankBar(best.score),
+        h('p', {}, `Nejlepší výkon ${setText(ex.type, best.set)}, ${fmtDate(best.t)}. ${nextRankText(ex, best)}`),
+        !own && h('p', {}, 'Tady jen pomáhá, partii se počítá o stupeň níž.'),
+        h('details', {}, h('summary', {}, ex.type === 'weight' ? 'Od jaké váhy je který rank' : 'Od kolika opakování je který rank'), rankTable(ex, best.score)));
+    }),
+    rest.length > 0 && h('section', { class: 'text' },
+      h('h2', { class: 'rest' }, done.length ? 'Další cviky s rankem' : 'Cviky s rankem'),
+      h('div', { class: 'ex rank-rest' }, rest.map(({ ex }) => h('details', {}, h('summary', {}, ex.name), rankTable(ex, null))))),
+  ];
+}
+
 // ---------- Plány a záloha ----------
 
 function viewPlans(id) {
@@ -680,7 +801,7 @@ async function importBackup(e) {
 
 // ---------- Vykreslení ----------
 
-const ROUTES = { '': viewHome, trenink: viewWorkout, historie: viewHistory, pokrok: viewProgress, plany: viewPlans };
+const ROUTES = { '': viewHome, trenink: viewWorkout, historie: viewHistory, pokrok: viewProgress, ranky: viewRanks, plany: viewPlans };
 
 function route() {
   const [name = '', id] = location.hash.replace(/^#\/?/, '').split('/');
